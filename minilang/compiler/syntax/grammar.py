@@ -21,11 +21,14 @@ dev_note:
 
     Expression   -> Conjunction Expression'
     Expression'  -> OR Conjunction Expression' | empty
-    Conjunction  -> Comparison Conjunction'
-    Conjunction' -> AND Comparison Conjunction' | empty
-    Comparison   -> Addition Comparison'
-    Comparison'  -> RelOp Addition | empty
-    RelOp        -> EQUAL_EQUAL | BANG_EQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL
+    Conjunction  -> Equality Conjunction'
+    Conjunction' -> AND Equality Conjunction' | empty
+    Equality     -> Relational Equality'
+    Equality'    -> EqOp Relational | empty
+    EqOp         -> EQUAL_EQUAL | BANG_EQUAL
+    Relational   -> Addition Relational'
+    Relational'  -> RelOp Addition | empty
+    RelOp        -> LESS | LESS_EQUAL | GREATER | GREATER_EQUAL
     Addition     -> Term Addition'
     Addition'    -> PLUS Term Addition' | MINUS Term Addition' | empty
     Term         -> Factor Term'

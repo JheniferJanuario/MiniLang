@@ -5,7 +5,11 @@
 
 import sys
 
+from minilang.compiler.ir.generator import IRGenerator
+from minilang.compiler.ir.instructions import format_ir
 from minilang.compiler.lexical.lexer import Lexer
+from minilang.compiler.semantic.analyzer import SemanticAnalyzer
+from minilang.compiler.semantic.symbols import format_symbols
 from minilang.compiler.syntax.parser import Parser
 from minilang.compiler.syntax.tree_printer import format_tree
 
@@ -45,3 +49,22 @@ else:
 
 print("\nAST (a arvore binária):")
 print(format_tree(program))
+
+symbols, semantic_diagnostics = SemanticAnalyzer().analyze(program)
+
+print("\nTabela de símbolos:")
+print(format_symbols(symbols))
+
+print("\nAST anotada:")
+print(format_tree(program, annotated=True))
+
+print("\nDiagnóstico semantico:")
+if semantic_diagnostics:
+    for diagnostic in semantic_diagnostics:
+        print(f"  {diagnostic}")
+    sys.exit(1)
+else:
+    print("  Não houveram erros")
+
+print("\nRepresentação intermediária:")
+print(format_ir(IRGenerator().generate(program)))
