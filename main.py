@@ -5,6 +5,7 @@
 
 import sys
 
+from minilang.compiler.codegen.bytecode_generator import BytecodeGenerator
 from minilang.compiler.ir.generator import IRGenerator
 from minilang.compiler.ir.instructions import format_ir
 from minilang.compiler.lexical.lexer import Lexer
@@ -67,4 +68,8 @@ else:
     print("  Não houveram erros")
 
 print("\nRepresentação intermediária:")
-print(format_ir(IRGenerator().generate(program)))
+records = IRGenerator().generate(program)
+print(format_ir(records))
+
+print("\nBytecode:")
+print(BytecodeGenerator().generate(records).listing())
