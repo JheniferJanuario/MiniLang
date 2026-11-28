@@ -1,7 +1,7 @@
 """Análise sintática da MiniLang: parser descendente recursivo
 
 dev_note:
-    Um método por não-terminal da gramática (spec/grammar.py), com a produção na docstring
+    Um método por não-terminal da gramática (grammar.py), com a produção na docstring
     O token atual escolhe a produção. Nas expressões, quanto mais embaixo o método, mais cedo o operador agrupa
     advance nunca passa do EOF - o lexer garante que ele é o último token
 """
@@ -9,8 +9,8 @@ dev_note:
 from ..common.cursor import Cursor
 from ..common.diagnostics import Diagnostic, Phase
 from ..lexical.tokens import Token, TokenType
-from .grammar import (ADDITIVE_OPERATORS, AND_OPERATORS, COMPARISON_OPERATORS, MULTIPLICATIVE_OPERATORS,
-                      OR_OPERATORS)
+from .grammar import (ADDITIVE_OPERATORS, AND_OPERATORS, EQUALITY_OPERATORS, MULTIPLICATIVE_OPERATORS,
+                      OR_OPERATORS, ORDERING_OPERATORS)
 from .syntax_tree import (Assignment, Binary, Block, Boolean, Declaration, For, If, Integer, Output, Program,
                           Variable, While)
 
@@ -118,10 +118,10 @@ class Parser(Cursor):
 
     def output(self) -> Output:
         """Output -> KW_PRINT LPAREN Expression RPAREN SEMICOLON"""
-        self.expect(TokenType.KW_PRINT, "'print'")
+        keyword = self.expect(TokenType.KW_PRINT, "'print'")
         value = self.parenthesized()
         self.expect(TokenType.SEMICOLON, "';'")
-        return Output(value)
+        return Output(keyword, value)
 
     def block(self) -> Block:
         """Block -> LBRACE ItemList RBRACE"""
@@ -180,49 +180,44 @@ class Parser(Cursor):
     # --- Grupo 5 --- Expressões, da menor precedência para a maior
     def expression(self):
         """Expression -> Conjunction Expression'"""
-        left = self.conjunction()
-        while self.peek().type in OR_OPERATORS:
-            operator = self.advance()
-            right = self.conjunction()
-            left = Binary(operator, left, right)
-        return left
+        return self.left_associative(self.conjunction, OR_OPERATORS)
 
     def conjunction(self):
-        """Conjunction -> Comparison Conjunction'"""
-        left = self.comparison()
-        while self.peek().type in AND_OPERATORS:
-            operator = self.advance()
-            right = self.comparison()
-            left = Binary(operator, left, right)
-        return left
+        """Conjunction -> Equality Conjunction'"""
+        return self.left_associative(self.equality, AND_OPERATORS)
 
-    def comparison(self):
-        """Comparison -> Addition Comparison'"""
-        left = self.addition()
-        # aqui é if, não while: só uma comparação, a < b < c é erro
-        if self.peek().type in COMPARISON_OPERATORS:
-            operator = self.advance()
-            right = self.addition()
-            left = Binary(operator, left, right)
-        return left
+    def equality(self):
+        """Equality -> Relational Equality'"""
+        return self.single_operator(self.relational, EQUALITY_OPERATORS)
+
+    def relational(self):
+        """Relational -> Addition Relational'"""
+        return self.single_operator(self.addition, ORDERING_OPERATORS)
 
     def addition(self):
         """Addition -> Term Addition'"""
-        left = self.term()
-        # o que já foi lido vira o filho esquerdo: 10 - 3 - 2 fica (10 - 3) - 2
-        while self.peek().type in ADDITIVE_OPERATORS:
-            operator = self.advance()
-            right = self.term()
-            left = Binary(operator, left, right)
-        return left
+        return self.left_associative(self.term, ADDITIVE_OPERATORS)
 
     def term(self):
         """Term -> Factor Term'"""
-        left = self.factor()
-        while self.peek().type in MULTIPLICATIVE_OPERATORS:
+        return self.left_associative(self.factor, MULTIPLICATIVE_OPERATORS)
+
+    # X -> Operand X' com X' -> op Operand X' | empty
+    def left_associative(self, operand, operators):
+        left = operand()
+        # o que já foi lido vira o filho esquerdo: 10 - 3 - 2 fica (10 - 3) - 2
+        while self.peek().type in operators:
             operator = self.advance()
-            right = self.factor()
-            left = Binary(operator, left, right)
+            left = Binary(operator, left, operand())
+        return left
+
+    # X -> Operand X' com X' -> op Operand | empty
+    def single_operator(self, operand, operators):
+        left = operand()
+        # aqui é if, não while: só um operador por nivel, a < b < c é erro
+        if self.peek().type in operators:
+            operator = self.advance()
+            left = Binary(operator, left, operand())
         return left
 
     def factor(self):
@@ -239,7 +234,7 @@ class Parser(Cursor):
         if self.check(TokenType.BOOL_LITERAL):
             return Boolean(self.advance())
 
-        raise self.error("numero, identificador ou '('")
+        raise self.error("numero, 'true', 'false', identificador ou '('")
 
     # LPAREN Expression RPAREN - usado pelo print, pelo if, pelo while e pelo fator
     def parenthesized(self):
