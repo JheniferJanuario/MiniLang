@@ -5,6 +5,8 @@
 
 import sys
 
+from minilang.compiler.ir.generator import IRGenerator
+from minilang.compiler.ir.instructions import format_ir
 from minilang.compiler.lexical.lexer import Lexer
 from minilang.compiler.semantic.analyzer import SemanticAnalyzer
 from minilang.compiler.semantic.symbols import format_symbols
@@ -63,3 +65,6 @@ if semantic_diagnostics:
     sys.exit(1)
 else:
     print("  Não houveram erros")
+
+print("\nRepresentação intermediária:")
+print(format_ir(IRGenerator().generate(program)))

@@ -1,5 +1,6 @@
 """Atalhos que os testes do parser em diante usam para chegar do código-fonte até a AST"""
 
+from minilang.compiler.ir.generator import IRGenerator
 from minilang.compiler.lexical.lexer import Lexer
 from minilang.compiler.semantic.analyzer import SemanticAnalyzer
 from minilang.compiler.syntax.parser import Parser
@@ -31,3 +32,10 @@ def analyze(source: str):
 
     symbols, diagnostics = SemanticAnalyzer().analyze(program)
     return program, symbols, diagnostics
+
+
+def generate_ir(source: str) -> list:
+    program, _, diagnostics = analyze(source)
+    assert diagnostics == [], f"erro semantico em {source!r}: {diagnostics}"
+
+    return IRGenerator().generate(program)
