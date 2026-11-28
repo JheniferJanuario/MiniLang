@@ -1,6 +1,7 @@
 """Atalhos que os testes do parser em diante usam para chegar do código-fonte até a AST"""
 
 from minilang.compiler.lexical.lexer import Lexer
+from minilang.compiler.semantic.analyzer import SemanticAnalyzer
 from minilang.compiler.syntax.parser import Parser
 
 
@@ -21,3 +22,12 @@ def compact(node) -> str:
         return node.label()
 
     return node.label() + "[" + ", ".join(compact(child) for child in children) + "]"
+
+
+def analyze(source: str):
+    """Do código-fonte até a AST anotada: devolve o programa, os símbolos e os diagnósticos semânticos"""
+    program, diagnostics = parse(source)
+    assert diagnostics == [], f"erro sintatico em {source!r}: {diagnostics}"
+
+    symbols, diagnostics = SemanticAnalyzer().analyze(program)
+    return program, symbols, diagnostics
