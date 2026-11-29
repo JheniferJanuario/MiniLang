@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "instructions": [
+    {
+      "op": "PUSH_INT",
+      "arg": 0
+    },
+    {
+      "op": "STORE",
+      "arg": 0
+    },
+    {
+      "op": "PUSH_INT",
+      "arg": 3
+    },
+    {
+      "op": "PUSH_INT",
+      "arg": 4
+    },
+    {
+      "op": "MUL"
+    },
+    {
+      "op": "STORE",
+      "arg": 1
+    },
+    {
+      "op": "PUSH_INT",
+      "arg": 2
+    },
+    {
+      "op": "LOAD",
+      "arg": 1
+    },
+    {
+      "op": "ADD"
+    },
+    {
+      "op": "STORE",
+      "arg": 2
+    },
+    {
+      "op": "LOAD",
+      "arg": 2
+    },
+    {
+      "op": "STORE",
+      "arg": 0
+    },
+    {
+      "op": "LOAD",
+      "arg": 0
+    },
+    {
+      "op": "PRINT"
+    },
+    {
+      "op": "HALT"
+    }
+  ],
+  "memory_types": [
+    "int",
+    "int",
+    "int"
+  ],
+  "source_map": [
+    [
+      1,
+      5
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      2,
+      11
+    ],
+    [
+      2,
+      11
+    ],
+    [
+      2,
+      11
+    ],
+    [
+      2,
+      11
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      3,
+      1
+    ],
+    null
+  ]
+}

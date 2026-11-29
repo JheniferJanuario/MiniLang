@@ -1,0 +1,16 @@
+// Arquivo salvo com fim de linha do Windows (CRLF) e indentado com TAB
+// Os nomes abaixo começam com palavra reservada, mas são identificadores comuns
+int intx;
+int ANDx;
+bool trueValue;
+
+intx = 1;
+ANDx = 2;
+trueValue = true;
+
+if (trueValue AND intx < ANDx) {
+	int whilee;
+	whilee	=	intx	+	ANDx;
+	print(whilee);
+}
+print(trueValue);

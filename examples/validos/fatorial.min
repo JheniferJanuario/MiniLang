@@ -1,0 +1,11 @@
+// Fatorial de 1 ate 6
+int n;
+int fatorial;
+n = 1;
+fatorial = 1;
+
+while (n <= 6) {
+    fatorial = fatorial * n;
+    print(fatorial);
+    n = n + 1;
+}

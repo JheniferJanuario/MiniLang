@@ -1,0 +1,19 @@
+// Maior divisor comum de 48 e 18, pelo metodo das subtracoes sucessivas
+int a;
+int b;
+a = 48;
+b = 18;
+
+while (a != b) {
+    if (a > b) {
+        a = a - b;
+    } else {
+        b = b - a;
+    }
+}
+print(a);
+
+// confere se o resultado divide mesmo os dois numeros
+bool divide;
+divide = (48 / a) * a == 48 AND (18 / a) * a == 18;
+print(divide);

@@ -1,16 +1,82 @@
-# MiniLang - Analisadores Léxico e Sintático
+<div align="center">
 
-Analisador léxico manual da MiniLang. O reconhecimento é feito símbolo a símbolo,
-sem `re`, `split`, geradores de lexer ou `isalpha()`/`isdigit()` (requisitos do projeto).
+# MiniLang
 
-Analisador sintático descendente recursivo (Trabalho 02): recebe os tokens do
-lexer, reconhece programas da MiniLang e constrói a árvore sintática abstrata
-(AST). Não executa as expressões nem verifica declarações de variáveis.
+**Compilador para bytecode e máquina virtual de pilha**
 
-## 1. Integrantes e identificação do grupo
+Trabalho final - análise léxica, sintática e semântica, representação intermediária,
+geração de bytecode e execução
+
+</div>
+
+---
+
+| | |
+| :--- | :--- |
+| **Linguagem de implementação** | Python 3.10 ou superior, só com a biblioteca padrão |
+| **Entrada** | arquivo-fonte `.min` da MiniLang estendida |
+| **Artefato** | bytecode em JSON (`.bc`) |
+| **Testes** | 539, com `pytest` |
+
+## Sumário
+
+- [Visão geral](#visão-geral)
+- [Integrantes](#integrantes)
+- [Ambiente e dependências](#ambiente-e-dependências)
+- [Como usar](#como-usar)
+- [Um programa, etapa por etapa](#um-programa-etapa-por-etapa)
+- [A linguagem](#a-linguagem)
+- [Formato do bytecode](#formato-do-bytecode)
+- [Organização do código](#organização-do-código)
+- [Testes e exemplos](#testes-e-exemplos)
+- [Código reaproveitado](#código-reaproveitado)
+- [Limitações](#limitações)
+
+A retrospectiva do desenvolvimento está em [docs/retrospectiva.md](docs/retrospectiva.md).
+
+---
+
+## Visão geral
+
+São dois programas independentes, ligados só pelo arquivo de bytecode:
+
+```mermaid
+flowchart LR
+    fonte([programa.min])
+    saida([saída])
+
+    subgraph compilador [Compilador]
+        direction LR
+        lexer[Léxico] -->|tokens| parser[Sintático]
+        parser -->|AST| semantico[Semântico]
+        semantico -->|AST anotada| ri[Gerador de RI]
+        ri -->|RI| codegen[Gerador de bytecode]
+    end
+
+    subgraph maquina [Máquina virtual]
+        direction LR
+        leitura[Leitura do artefato] --> execucao[Executor de instruções]
+    end
+
+    fonte --> lexer
+    codegen --> bc[(programa.bc)]
+    bc --> leitura
+    execucao --> saida
+```
+
+- O **compilador** lê um `.min`, faz as três análises, gera a representação intermediária (RI) e
+  traduz para bytecode.
+- A **máquina virtual** lê o bytecode e executa. Não precisa do fonte, da AST nem de nenhum módulo
+  do compilador.
+
+> [!NOTE]
+> A varredura do fonte é feita símbolo a símbolo, sem `re`, `split`, `isdigit` ou gerador de lexer.
+> A VM executa instruções de bytecode: não usa `eval` nem `exec`, e não percorre a AST.
+
+## Integrantes
 
 | Integrante | Matrícula |
-| --- | --- |
+| :--- | :---: |
 | Pedro Taiette Sato Librais | 2000373 |
 | Thiago Henrique do Rego | 2002255 |
 | Graziella Da Silva Bedani | 1991802 |
@@ -19,239 +85,455 @@ lexer, reconhece programas da MiniLang e constrói a árvore sintática abstrata
 | Marcos Gabriel de Paula Martins | 1997254 |
 | Jhenifer Gonçalves Januário | 2019023 |
 
-## Execução
+### Contribuições individuais
 
-Requer Python 3.10 ou superior.
+| Integrante | Contribuição |
+| :--- | :--- |
+| **Pedro** | Analisador léxico: alfabeto, classes léxicas e o lexer manual com cursor. Organização do projeto em pacotes por etapa, classes base `Cursor` e `Diagnostic` e formato do bytecode. Revisão e integração do código do grupo |
+| **Thiago** | Primeiros testes automatizados e o fluxo do `main.py` com os diagnósticos. Suporte a `bool`, operadores lógicos e blocos no lexer e no parser, e o exemplo de erros semânticos |
+| **Graziella** | Criação do parser e o catálogo da gramática, com os conjuntos FIRST e FOLLOW e a verificação da condição LL(1) |
+| **Arthur** | Nós da AST e o visualizador textual da árvore. Classes base `Node`, `Expression` e `Visitor`, análise semântica (tabela de símbolos, escopos e tipos) e representação intermediária. Integração das etapas, os três comandos, programas de exemplo, testes de aceitação e documentação |
+| **Leticia** | Comandos no parser: programa, lista de itens, declaração, atribuição e saída |
+| **Marcos** | Esqueleto do parser, com o cursor de tokens e o diagnóstico de erro, e as extensões `if`, `while` e `for`. Gerador de bytecode, com a resolução dos saltos e o mapa de origem, e a máquina virtual de pilha |
+| **Jhenifer** | Expressões aritméticas com associatividade à esquerda e os testes de precedência |
+
+## Ambiente e dependências
+
+| | |
+| :--- | :--- |
+| **Python** | 3.10 ou superior (desenvolvido com 3.12) |
+| **Execução** | só a biblioteca padrão: `json`, `argparse`, `os` e `sys` |
+| **Testes** | `pytest`, listado em `requirements.txt` |
+
+```console
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt
+```
+
+No Windows, o segundo comando é `.venv\Scripts\pip install -r requirements.txt`.
+Todos os comandos deste README são executados na raiz do repositório.
+
+## Como usar
+
+### Compilar
+
+```console
+$ python compilador.py examples/validos/fatorial.min -o fatorial.bc
+```
+
+Grava o bytecode em `fatorial.bc`. Sem `-o`, o arquivo fica ao lado do fonte, com a extensão `.bc`.
+Se houver erro de compilação, nenhum arquivo é gravado.
+
+### Executar um bytecode
+
+```console
+$ python vm.py fatorial.bc
+1
+2
+6
+24
+120
+720
+```
+
+Só precisa do `.bc`. O fonte pode nem estar mais na máquina.
+
+### Compilar e executar de uma vez
+
+```console
+$ python main.py examples/validos/fatorial.min
+1
+2
+6
+24
+120
+720
+```
+
+> [!NOTE]
+> O `main.py` entrega à VM o bytecode da compilação que acabou de fazer e não lê nenhum `.bc` do
+> disco. Um erro de compilação nunca executa um bytecode antigo que tenha sobrado na pasta.
+
+### Quando há erro
+
+Os diagnósticos saem na saída de erro, com a fase, a linha e a coluna:
+
+```console
+$ python main.py examples/invalidos/semantico.min
+[semantica] 8:20: operador '+' exige int e int, encontrado int e bool
+[semantica] 9:5: 'total' é int e a expressao atribuida é bool
+[semantica] 11:7: 'acima' nao foi declarado
+[semantica] 12:5: 'total' ja foi declarado em 1:5
+
+$ python main.py examples/invalidos/execucao.min
+0
+[execucao] 6:12: divisao por zero (instrucao 8)
+```
+
+| Código de saída | Significado |
+| :---: | :--- |
+| `0` | sucesso |
+| `1` | erro de compilação (léxico, sintático ou semântico) |
+| `2` | erro de execução |
+
+### Inspecionar as etapas
+
+`compilador.py` e `main.py` aceitam as opções abaixo. No `main.py` as etapas saem na saída de
+erro, para não se misturarem com o que o programa imprime.
+
+| Opção | Mostra |
+| :--- | :--- |
+| `--tokens` | a sequência de tokens |
+| `--ast` | a árvore sintática |
+| `--simbolos` | a tabela de símbolos e a árvore anotada com símbolo, tipo e posição |
+| `--ri` | a representação intermediária |
+| `--bytecode` | a listagem do bytecode e os tipos da memória |
+| `--tudo` | todas as anteriores |
+
+### Rodar os testes
+
+```console
+$ python -m pytest
+539 passed
+```
+
+## Um programa, etapa por etapa
+
+O exemplo do enunciado, do fonte até a saída. É o conteúdo de `evidencias/`, gerado em uma única
+compilação com `--tudo`.
 
 ```
-python main.py examples/extensoes.min
-python main.py examples/testes-slide2-sucesso.min
-python main.py examples/testes-slide2-erro.min
+int x;
+x = 2 + 3 * 4;
+print(x);
 ```
 
-Imprime a lista de tokens, os diagnósticos léxicos, o diagnóstico sintático e,
-se não houver erro, a AST.
+<details>
+<summary><b>Tokens</b></summary>
 
-**Exemplo de AST** - `examples/testes-slide2-sucesso.min` (o programa do slide 2
-mais os casos de precedência e associatividade do slide 6), trecho final da saída:
+```
+KW_INT("int") 1:1
+IDENT("x") 1:5
+SEMICOLON(";") 1:6
+IDENT("x") 2:1
+ASSIGN("=") 2:3
+INT_LITERAL("2") 2:5
+PLUS("+") 2:7
+INT_LITERAL("3") 2:9
+STAR("*") 2:11
+INT_LITERAL("4") 2:13
+SEMICOLON(";") 2:14
+KW_PRINT("print") 3:1
+LPAREN("(") 3:6
+IDENT("x") 3:7
+RPAREN(")") 3:8
+SEMICOLON(";") 3:9
+EOF("") 4:1
+```
+
+</details>
+
+<details>
+<summary><b>AST anotada</b> - símbolo, tipo e posição de cada nó</summary>
 
 ```
 Programa
-├── Declaracao(x)
-├── Atribuicao(x)
-│   └── Binaria(+)
-│       ├── Inteiro(2)
-│       └── Binaria(*)
-│           ├── Inteiro(3)
-│           └── Inteiro(4)
-├── Saida
-│   └── Variavel(x)
-├── Saida
-│   └── Binaria(*)
-│       ├── Binaria(+)
-│       │   ├── Inteiro(2)
-│       │   └── Inteiro(3)
-│       └── Inteiro(4)
-├── Saida
-│   └── Binaria(-)
-│       ├── Binaria(-)
-│       │   ├── Inteiro(10)
-│       │   └── Inteiro(3)
-│       └── Inteiro(2)
-└── Saida
-    └── Variavel(y)
+|-- Declaracao(int x) [s0, int, 1:5]
+|-- Atribuicao(x) [s0, int, 2:1]
+|   +-- Binaria(+) [int, 2:7]
+|       |-- Inteiro(2) [int, 2:5]
+|       +-- Binaria(*) [int, 2:11]
+|           |-- Inteiro(3) [int, 2:9]
+|           +-- Inteiro(4) [int, 2:13]
++-- Saida [3:1]
+    +-- Variavel(x) [s0, int, 3:7]
 ```
 
-**Exemplo de diagnóstico sintático** - `examples/testes-slide2-erro.min`. A
-análise para no primeiro erro (linha 3) e a linha 4, também inválida, não chega a
-ser examinada:
+</details>
+
+<details>
+<summary><b>Representação intermediária</b></summary>
 
 ```
-Diagnóstico sintatico:
-  3:11: esperado numero, identificador ou '(', encontrado ')'
+s0 = 0
+t1 = 3 * 4
+t2 = 2 + t1
+s0 = t2
+PRINT s0
 ```
 
-O diagnóstico traz `linha:coluna` do token encontrado e o que se esperava no lugar.
+`s0` é o símbolo de `x`; `t1` e `t2` são temporários.
 
-Os outros exemplos mostram os dois limites da análise:
+</details>
 
-- `examples/programa.min` usa `if`, fora do escopo do trabalho:
-  `3:1: esperado comando ('int', 'print' ou identificador), encontrado 'if'`.
-- `examples/diagnosticos.min` tem três erros léxicos (`2:6`, `4:1`, `4:3`), então
-  o parser não roda. Sem os símbolos inválidos a lista de tokens não representa
-  mais o arquivo, e o parser acusaria erros que não existem no texto.
-
-## Testes
+<details>
+<summary><b>Bytecode</b></summary>
 
 ```
-pip install -r requirements.txt
-python -m pytest tests
+PUSH_INT 0
+STORE 0
+PUSH_INT 3
+PUSH_INT 4
+MUL
+STORE 1
+PUSH_INT 2
+LOAD 1
+ADD
+STORE 2
+LOAD 2
+STORE 0
+LOAD 0
+PRINT
+HALT
 ```
 
-Resultado: **496 passed** - 72 do lexer e 424 do analisador sintático.
+A memória tem três posições do tipo `int`: `s0`, `t1` e `t2`, nessa ordem.
 
-| Arquivo | O que cobre |
-| --- | --- |
-| `test_parser.py` | Cursor (`peek`/`advance`/`match`/`expect`), Etapa 1 (expressões), Etapa 2 (programas) e Etapa 3 (diagnósticos com posição e mensagem) |
-| `test_parser_invariants.py` | `parse()` nunca levanta; sucesso consome todos os tokens; um diagnóstico só, na posição do token encontrado; parênteses redundantes, espaços e comentários não mudam a AST |
-| `test_syntax_tree.py` | Forma compacta dos nós e o visualizador textual |
-| `test_grammar.py` | O catálogo da gramática: FIRST, condição LL(1) e cada exemplo reconhecido pelo método do `Parser` correspondente |
+</details>
 
-## Gramática
-
-É a gramática G₂ expandida: a gramática da MiniLang com os níveis de precedência separados e sem recursão à esquerda, acrescida do suporte para blocos e controlo de fluxo (If, While, For). Declaração com inicialização (`int x = 10;`) não tem produção e continua a ser erro sintático.
+<details>
+<summary><b>Saída da VM</b></summary>
 
 ```
-Programa   → ListaItens
-ListaItens → Item ListaItens | ε
-Item       → Declaracao | Atribuicao | Saida | ComandoIf | ComandoWhile | ComandoFor
-Declaracao → KW_INT IDENT SEMICOLON
-Atribuicao → IDENT ASSIGN Expr SEMICOLON
-Saida      → KW_PRINT LPAREN Expr RPAREN SEMICOLON
-ComandoIf    → KW_IF LPAREN Condicao RPAREN Bloco [ KW_ELSE Bloco ]
-ComandoWhile → KW_WHILE LPAREN Condicao RPAREN Bloco
-ComandoFor   → KW_FOR LPAREN Inicializacao [ Condicao ] SEMICOLON [ Incremento ] RPAREN Bloco
-Inicializacao → Declaracao | Atribuicao | SEMICOLON
-Incremento   → IDENT ASSIGN Expr
-Bloco        → LBRACE ListaItens RBRACE
-Condicao     → Expr [ OpRelacional Expr ]
-OpRelacional → EQUAL_EQUAL | BANG_EQUAL | LESS | LESS_EQUAL | GREATER | GREATER_EQUAL
-Expr       → Termo Expr′
-Expr′      → PLUS Termo Expr′ | MINUS Termo Expr′ | ε
-Termo      → Fator Termo′
-Termo′     → STAR Fator Termo′ | SLASH Fator Termo′ | ε
-Fator      → LPAREN Expr RPAREN | IDENT | INT_LITERAL
+14
 ```
 
-| Nível | Não-terminal | Operadores | Associatividade |
-| --- | --- | --- | --- |
-| 1 (menor) | `Expr` | `+` `-` | esquerda |
-| 2 | `Termo` | `*` `/` | esquerda |
-| 3 (maior) | `Fator` | literal, identificador, `( Expr )` | - |
+</details>
 
-| Não-terminal | FIRST | FOLLOW |
-| --- | --- | --- |
-| `Programa` | `KW_INT IDENT KW_PRINT KW_IF KW_WHILE KW_FOR ε` | `EOF` |
-| `ListaItens` | `KW_INT IDENT KW_PRINT KW_IF KW_WHILE KW_FOR ε` | `EOF RBRACE` |
-| `Item`, `Saida`, `ComandoIf`, `ComandoWhile`, `ComandoFor` | o próprio comando (`KW_INT`, `IDENT`, `KW_PRINT`, `KW_IF`, etc.) | `KW_INT IDENT KW_PRINT KW_IF KW_WHILE KW_FOR EOF RBRACE` |
-| `Declaracao`, `Atribuicao` | `KW_INT`, `IDENT` | os do `Item` mais `LPAREN INT_LITERAL SEMICOLON` (inicialização do `for`) |
-| `Bloco` | `LBRACE` | os do `Item` mais `KW_ELSE` |
-| `Condicao` | `LPAREN IDENT INT_LITERAL` | `SEMICOLON RPAREN` |
-| `Incremento` | `IDENT` | `RPAREN` |
-| `Expr` | `LPAREN IDENT INT_LITERAL` | `SEMICOLON RPAREN EQUAL_EQUAL BANG_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL` |
-| `Expr′` | `PLUS MINUS ε` | `SEMICOLON RPAREN EQUAL_EQUAL BANG_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL` |
-| `Termo` | `LPAREN IDENT INT_LITERAL` | `PLUS MINUS SEMICOLON RPAREN EQUAL_EQUAL BANG_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL` |
-| `Termo′` | `STAR SLASH ε` | `PLUS MINUS SEMICOLON RPAREN EQUAL_EQUAL BANG_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL` |
-| `Fator` | `LPAREN IDENT INT_LITERAL` | `STAR SLASH PLUS MINUS SEMICOLON RPAREN EQUAL_EQUAL BANG_EQUAL LESS LESS_EQUAL GREATER GREATER_EQUAL` |
+Para gerar de novo:
 
-As alternativas de cada não-terminal têm FIRST disjuntos, e nos anuláveis FIRST e
-FOLLOW também são disjuntos: G₂ é LL(1), e um token de consulta basta para cada
-decisão do parser. O catálogo `minilang/spec/grammar.py` guarda esses conjuntos e
-`tests/test_grammar.py` confere a condição.
+```console
+python compilador.py examples/validos/exemplo_enunciado.min -o evidencias/programa.bc --tudo > evidencias/etapas.txt
+python vm.py evidencias/programa.bc > evidencias/saida.txt
+```
 
-## Correspondência de nomes
+## A linguagem
 
-O código segue a convenção do projeto (identificadores em inglês). Os rótulos
-impressos da AST são os do enunciado.
-
-| Enunciado / slides | Código |
-| --- | --- |
-| `programa()`, `lista_itens()`, `item()` | `program()`, `item_list()`, `item()` |
-| `declaracao()`, `atribuicao()`, `saida()` | `declaration()`, `assignment()`, `output()` |
-| `expressao()`, `termo()`, `fator()` | `expression()`, `term()`, `factor()` |
-| Extensões de Fluxo | `if_statement()`, `while_statement()`, `for_statement()`, `block()`, `condition()`, `increment()` |
-| `peek()`, `advance()`, `expect()`, `match()`, `at_end()` | iguais |
-| `Programa`, `Declaracao`, `Atribuicao`, `Saida` | `Program`, `Declaration`, `Assignment`, `Output` |
-| `Binaria`, `Variavel`, `Inteiro` | `Binary`, `Variable`, `Integer` |
-| Nós de Extensão | `If`, `While`, `For`, `Block`, `Relational` |
-
-## Organização
+Tipos `int` e `bool`, declarações sem inicializador, atribuição, `print`, blocos, `if`/`else` e
+`while`.
 
 ```
-main.py                     Lê o arquivo-fonte e imprime tokens, diagnósticos e a AST
-examples/                   Programas de exemplo
+// Numeros primos ate 30
+int n;
+n = 2;
+
+while (n <= 30) {
+    bool primo;
+    int divisor;
+    primo = true;
+    divisor = 2;
+
+    while (primo AND divisor * divisor <= n) {
+        if (n - (n / divisor) * divisor == 0) {
+            primo = false;
+        }
+        divisor = divisor + 1;
+    }
+
+    if (primo) {
+        print(n);
+    }
+    n = n + 1;
+}
+```
+
+Operadores, da menor para a maior precedência:
+
+| Operadores | Operandos | Resultado | Agrupamento |
+| :--- | :--- | :---: | :--- |
+| `OR` | bool | bool | à esquerda |
+| `AND` | bool | bool | à esquerda |
+| `==` `!=` | dois int ou dois bool | bool | um por nível |
+| `<` `<=` `>` `>=` | int | bool | um por nível |
+| `+` `-` | int | int | à esquerda |
+| `*` `/` | int | int | à esquerda |
+
+Uma variável começa em `0` ou `false` cada vez que a sua declaração é executada. `AND` e `OR`
+sempre avaliam os dois operandos. A divisão inteira trunca em direção a zero.
+
+<details>
+<summary><b>Nomes da gramática</b> - enunciado e código</summary>
+
+A gramática completa está no começo de `minilang/compiler/syntax/grammar.py`. Os não-terminais
+estão em inglês, como o resto do código:
+
+| Enunciado | Código |
+| :--- | :--- |
+| `Programa`, `ListaItens`, `Item` | `Program`, `ItemList`, `Item` |
+| `Declaracao`, `Atribuicao`, `Saida`, `Bloco` | `Declaration`, `Assignment`, `Output`, `Block` |
+| `Se`, `Senao`, `Enquanto` | `If`, `Else`, `While` |
+| `Ou`, `E`, `Igual`, `Rel` | `Expression`, `Conjunction`, `Equality`, `Relational` |
+| `Soma`, `Termo`, `Fator` | `Addition`, `Term`, `Factor` |
+
+</details>
+
+### Extensão: `for`
+
+Fora do escopo obrigatório, mantivemos o `for` de uma atividade anterior:
+
+```
+for (int i; i < 3; i = i + 1) {
+    print(i);
+}
+```
+
+As três partes do cabeçalho são opcionais, e a variável declarada nele só existe dentro do laço.
+O `for` é resolvido inteiro no compilador: vira os mesmos rótulos e saltos do `while`, sem
+instrução nova na VM.
+
+## Formato do bytecode
+
+O artefato é um arquivo JSON com quatro campos:
+
+| Campo | Conteúdo |
+| :--- | :--- |
+| `version` | versão do formato. Hoje `1`; a VM recusa qualquer outra |
+| `instructions` | lista de instruções, cada uma `{"op": "NOME"}` ou `{"op": "NOME", "arg": valor}` |
+| `memory_types` | um tipo (`"int"` ou `"bool"`) por posição de memória |
+| `source_map` | uma entrada por instrução: `[linha, coluna]` do fonte, ou `null` |
+
+```json
+{
+  "version": 1,
+  "instructions": [{"op": "PUSH_INT", "arg": 2}, {"op": "PRINT"}, {"op": "HALT"}],
+  "memory_types": [],
+  "source_map": [[1, 1], [1, 1], null]
+}
+```
+
+<details open>
+<summary><b>Instruções</b></summary>
+
+| Instrução | Argumento | Efeito |
+| :--- | :---: | :--- |
+| `PUSH_INT` | inteiro | empilha a constante |
+| `PUSH_BOOL` | `true` ou `false` | empilha a constante |
+| `LOAD` | posição | empilha uma cópia de `memória[posição]` |
+| `STORE` | posição | desempilha e grava em `memória[posição]` |
+| `ADD` `SUB` `MUL` `DIV` | - | int x int -> int. `DIV` trunca em direção a zero |
+| `LT` `LE` `GT` `GE` | - | int x int -> bool |
+| `EQ` `NE` | - | dois valores do mesmo tipo -> bool |
+| `AND` `OR` | - | bool x bool -> bool |
+| `JMP` | índice | a próxima instrução passa a ser a do índice |
+| `JMP_FALSE` | índice | desempilha um bool; se for falso, salta |
+| `PRINT` | - | desempilha e escreve uma linha |
+| `HALT` | - | encerra a execução |
+
+</details>
+
+Nas binárias o operando direito sai primeiro da pilha, e o cálculo é sempre `esquerda op direita`.
+Cada símbolo e cada temporário da RI ocupa uma posição de memória.
+
+**Diagnósticos de execução.** A VM informa o índice da instrução e, quando o `source_map` tem, a
+linha e a coluna do fonte:
+
+| Diagnóstico | Quando acontece |
+| :--- | :--- |
+| divisão por zero | `DIV` com divisor `0` |
+| instrução inválida | opcode desconhecido, ou argumento de tipo errado |
+| posição inválida | posição de memória, destino de salto ou índice de instrução fora do intervalo |
+| leitura de posição não escrita | `LOAD` antes de qualquer `STORE` na posição |
+| tipos incompatíveis | operando ou valor gravado de tipo diferente do esperado |
+| pilha insuficiente | instrução que precisa de mais valores do que a pilha tem |
+
+## Organização do código
+
+Uma pasta por etapa, na ordem da figura do enunciado. Os três comandos da raiz só leem os
+argumentos e chamam o que está em `minilang/`.
+
+```
+compilador.py   vm.py   main.py
 minilang/
-├── analysis/
-│   ├── lexer.py            A varredura: cursor, posição e as operações do lexer
-│   └── parser.py           O parser descendente recursivo: um método por não-terminal
-└── spec/
-    ├── alphabet.py         Conjuntos do alfabeto e os predicados sobre um símbolo
-    ├── tokens.py           TokenType, Token e Diagnostic
-    ├── lexical_class.py    O tipo LexicalClass e a ação de cada classe
-    ├── recognizers.py      Os pares claims/consume que as classes usam
-    ├── table.py            As 11 classes léxicas
-    ├── grammar.py          O catálogo da gramática G₂: produções, FIRST, FOLLOW e operadores
-    └── syntax_tree.py      Os nós da AST e o visualizador textual
-tests/
-├── test_lexer.py           Os gabaritos das seções 4 e 6 do enunciado do lexer
-├── test_invariants.py      EOF único, CRLF, progresso da varredura
-├── test_catalog.py         Os casos e interações de cases.py e interactions.py contra a varredura
-├── cases.py                Casos de teste por classe
-├── interactions.py         Interações entre classes
-├── test_parser.py          Cursor e as etapas do Trabalho 02 (com extensões)
-├── test_parser_invariants.py  Invariantes do parser
-├── test_syntax_tree.py     Nós da AST e visualizador
-└── test_grammar.py         O catálogo da gramática contra o parser
+|-- files.py                        leitura e gravacao de arquivo de texto
+|-- compiler/
+|   |-- compiler.py                 roda as fases em ordem (compile_source)
+|   |-- inspection.py               as opcoes --tokens, --ast... e a impressao de cada etapa
+|   |-- common/
+|   |   |-- cursor.py               classe base de Lexer e Parser
+|   |   +-- diagnostics.py          Diagnostic: fase, linha, coluna e mensagem
+|   |-- lexical/
+|   |   |-- alphabet.py             conjuntos de caracteres e os predicados (is_digit...)
+|   |   |-- tokens.py               TokenType, Token, palavras reservadas e simbolos
+|   |   +-- lexer.py                a varredura
+|   |-- syntax/
+|   |   |-- grammar.py              a gramatica e os operadores de cada nivel
+|   |   |-- syntax_tree.py          Node, Expression e os nos da AST
+|   |   |-- visitor.py              classe base de quem percorre a AST
+|   |   |-- parser.py               descendente recursivo, um metodo por nao-terminal
+|   |   +-- tree_printer.py         impressao da AST, simples ou anotada
+|   |-- semantic/
+|   |   |-- types.py                Type
+|   |   |-- symbols.py              Symbol e Scope
+|   |   +-- analyzer.py             vinculos, tipos, escopos e diagnosticos
+|   |-- ir/
+|   |   |-- instructions.py         operandos e registros da RI
+|   |   +-- generator.py            AST anotada -> RI
+|   +-- codegen/
+|       +-- bytecode_generator.py   RI -> bytecode, com a resolucao dos saltos
+|-- bytecode/
+|   |-- opcodes.py                  os nomes das instrucoes
+|   +-- artifact.py                 o artefato e a leitura e gravacao em JSON
++-- vm/
+    |-- machine.py                  a maquina virtual
+    |-- errors.py                   o diagnostico de execucao
+    +-- runner.py                   executa um artefato e escreve o resultado
 ```
 
-### Analisador léxico
+Três regras mantêm as partes separadas:
 
-O `Lexer` mantém um cursor sobre o código-fonte e não divide a entrada
-previamente. A cada volta do laço, `scan_token` percorre a tabela léxica e
-pergunta a cada classe se ela é dona da posição atual (`claims`, que consulta no
-máximo dois símbolos e não consome nada). A primeira que reclamar consome o
-lexema (`consume`) e emite o token.
+| Regra | Como aparece no código |
+| :--- | :--- |
+| **A VM só conhece o bytecode** | `minilang/vm/` importa apenas `minilang/bytecode/`. Um teste confere que carregar a VM não carrega nada do compilador |
+| **Um cursor para o lexer e o parser** | `Cursor` guarda a sequência e o índice, com `peek`, `advance`, `check` e `match`. O `Lexer` anda sobre caracteres e o `Parser` sobre tokens |
+| **Um jeito só de percorrer a AST** | `Visitor` tem um método por tipo de nó. O `SemanticAnalyzer` e o `IRGenerator` herdam dele, e cada nó chama o método certo no seu `accept` |
 
-Nenhuma classe indexa o código-fonte diretamente: tudo passa pelas operações do
-lexer (`advance`, `peek`, `peek_next`, `match`), e é em `advance` que linha e
-coluna são atualizadas. A ordem das classes na tabela só desempata quem reclama
-a **mesma** posição - `LINE_COMMENT` antes de `ARITH_OP` por causa de `/`, e
-`REL_OP` antes de `ASSIGN` por causa de `=`.
+## Testes e exemplos
 
-Palavras reservadas não participam da varredura. `identifier()` consome o
-identificador inteiro e só então consulta a tabela de reservadas, que é o que faz
-`intx`, `ifx` e `while1` continuarem `IDENT`.
+| Pasta | Testes | O que confere |
+| :--- | :---: | :--- |
+| `tests/lexical/` | 108 | tokens, posições, CRLF, TAB e símbolos inválidos |
+| `tests/syntax/` | 109 | AST, precedência, associatividade e erros sintáticos |
+| `tests/semantic/` | 44 | vínculos, tipos, escopos e posição dos diagnósticos |
+| `tests/ir/` | 39 | forma textual da RI, rótulos e saltos |
+| `tests/codegen/` | 69 | expansão da RI, saltos resolvidos e campos do artefato |
+| `tests/bytecode/` | 13 | ida e volta do artefato em JSON |
+| `tests/vm/` | 68 | cada instrução e cada diagnóstico, com bytecode escrito à mão |
+| `tests/integration/` | 89 | os três comandos, os programas de `examples/` e a seção G do enunciado |
 
-Quando nenhuma classe reclama a posição, o lexer consome o símbolo, registra um
-diagnóstico e segue. Consumir antes de relatar é o que garante progresso e evita
-laço infinito.
+Os programas de `examples/` são executados pelo teste `tests/integration/test_examples.py`, que
+compara a saída de cada um com o resultado esperado.
 
-### Analisador sintático
+| Pasta | Programas |
+| :--- | :--- |
+| `examples/validos/` | `exemplo_enunciado`, `expressoes`, `fatorial`, `fibonacci`, `primos`, `mdc`, `escopos` e `extensoes` |
+| `examples/fronteira/` | `vazio`, `blocos_vazios`, `formatacao` (CRLF, TAB e nomes como `ANDx`) e `limites` |
+| `examples/invalidos/` | `lexico`, `sintatico`, `semantico` e `execucao`, um por fase |
 
-O `Parser` mantém um cursor sobre a lista de tokens, e toda leitura passa por
-`peek`, `advance`, `match` e `expect`; `advance` nunca passa do `EOF`. Cada
-não-terminal de G₂ é um método, e cada escolha entre alternativas olha só o token
-atual, sem consumir. As continuações `Expr′` e `Termo′` viram laços em
-`expression()` e `term()`: o resultado acumulado vira o filho esquerdo do próximo
-`Binary`, e é isso que faz `10 - 3 - 2` virar `(10 - 3) - 2`. Parênteses não
-viram nó, porque o agrupamento já está na forma da árvore.
+A pasta `evidencias/` guarda `etapas.txt`, `programa.bc` e `saida.txt` de uma mesma compilação do
+exemplo do enunciado. Um teste refaz a compilação e a execução e compara com o que está salvo.
 
-`program()` só termina quando chega ao `EOF`, então a entrada inteira precisa ser
-reconhecida, não apenas um prefixo. No primeiro erro, `expect` levanta um
-`ParseError` interno que desenrola a pilha até `parse()`. `parse()` nunca levanta:
-devolve `(programa, [])` ou `(None, [diagnóstico])`, o mesmo contrato de
-`scan_tokens()`.
+## Código reaproveitado
 
-## Limitações conhecidas
+| Origem | O que veio | O que mudou aqui |
+| :--- | :--- | :--- |
+| **Trabalho 01** - analisador léxico | `alphabet.py`, a contagem de linha e coluna e os métodos `identifier`, `number` e `line_comment` | A tabela de classes léxicas deu lugar a um `scan_token` direto e a dois dicionários em `tokens.py` |
+| **Trabalho 02** - analisador sintático | O parser descendente recursivo, com um método por não-terminal e o tratamento de erro por `ParseError`, e os nós da AST com `label()` e `children()` | A comparação foi separada em igualdade e relacional, e os nós ganharam as classes base `Node` e `Expression` |
+| **Atividades** | Blocos, `if`, `while` e `for`, e os programas `lexico`, `sintatico` e `semantico` de `examples/invalidos/` | Os exemplos foram renomeados e passaram a ter resultado esperado |
+| **Testes** | Os casos de tokens e posições do lexer e os de expressões, programas e erros do parser | Mantidos e ampliados |
 
-- O lexer não julga se a sequência de tokens forma um programa válido. `2total`
-  produz `INT_LITERAL("2")` e `IDENT("total")` sem erro; é o analisador
-  sintático que decide se isso é aceitável.
-- Cada símbolo inválido gera um diagnóstico próprio. `@@@` produz três
-  diagnósticos, não um só para o trecho.
-- Não há limite de magnitude para `INT_LITERAL`. O lexema é reconhecido como
-  está, e um valor grande demais só seria problema em fases posteriores.
-- Acentos não pertencem ao alfabeto. `vãlor` vira `IDENT("v")`, um diagnóstico
-  para `ã` e `IDENT("lor")`.
-- Um `CR` sozinho, sem `LF`, conta como quebra de linha.
-- O arquivo-fonte é lido inteiro na memória antes da varredura.
-- O parser para no primeiro erro sintático: um arquivo com três erros mostra só
-  o primeiro.
-- Com erro léxico, o parser não roda.
-- O operador unário (`-`) do escopo e é rejeitado como erro sintático.
-- Não há verificação semântica: `print(y);` sem declarar `y` e `int x; int x;`
-  são aceitos.
-- Literais não são avaliados: `007` aparece na AST como `Inteiro(007)`.
-- Aninhamento muito profundo de parênteses (perto de 330 níveis) estoura a pilha
-  do Python; o parser devolve o diagnóstico `expressao aninhada demais` em vez de
-  um traceback.
+São novos neste trabalho as classes base `Cursor` e `Visitor`, a análise semântica, a RI, o gerador
+de bytecode, a máquina virtual, os três comandos e os testes de integração.
+
+## Limitações
+
+- O parser para no primeiro erro sintático. Erros léxicos impedem a análise sintática, e qualquer
+  erro de compilação impede a geração do bytecode.
+- `for` é palavra reservada por causa da extensão, então não pode ser nome de variável.
+- Não há operador unário: `-7` se escreve `0 - 7`.
+- Não há verificação de overflow. Os inteiros são os do Python, sem limite de 32 bits.
+- `AND` e `OR` sempre avaliam os dois operandos, como pede o enunciado.
+- A saída do programa é escrita quando a execução termina (ou falha), não a cada `print`.
+- A VM para depois de 1.000.000 de instruções, para um laço infinito não travar a execução.
+- Aninhamento muito profundo é recusado com diagnóstico em vez de estourar a pilha do Python:
+  perto de 75 níveis de parênteses, ou uma expressão com mais de 300 operadores em sequência.
+- Cada símbolo inválido gera um diagnóstico léxico próprio: `@@@` produz três.

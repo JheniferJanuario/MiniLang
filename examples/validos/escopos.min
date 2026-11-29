@@ -1,0 +1,20 @@
+// Uma variavel declarada dentro de um bloco esconde a de fora ate o bloco acabar
+int x;
+x = 7;
+{
+    print(x);       // ainda é o x de fora
+    bool x;
+    x = true;
+    print(x);       // agora é o x do bloco
+}
+print(x);
+
+// Cada volta do laço executa a declaracao de novo, entao k volta para 0
+int i;
+i = 0;
+while (i < 2) {
+    int k;
+    k = k + 1;
+    print(k);
+    i = i + 1;
+}
