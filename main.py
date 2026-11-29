@@ -1,75 +1,38 @@
-"""Analise lexica de um arquivo-fonte
+"""Compila um arquivo MiniLang e executa o bytecode gerado
 
-    dev_note: python main.py examples/programa.min
+    python main.py programa.min
 """
 
+import argparse
 import sys
 
-from minilang.compiler.codegen.bytecode_generator import BytecodeGenerator
-from minilang.compiler.ir.generator import IRGenerator
-from minilang.compiler.ir.instructions import format_ir
-from minilang.compiler.lexical.lexer import Lexer
-from minilang.compiler.semantic.analyzer import SemanticAnalyzer
-from minilang.compiler.semantic.symbols import format_symbols
-from minilang.compiler.syntax.parser import Parser
-from minilang.compiler.syntax.tree_printer import format_tree
+from minilang.compiler.compiler import COMPILATION_FAILED, compile_source
+from minilang.compiler.inspection import add_inspection_options, print_diagnostics, print_stages
+from minilang.files import read_text
+from minilang.vm.runner import run_bytecode
 
-sys.stdout.reconfigure(encoding="utf-8")
 
-with open(sys.argv[1], encoding="utf-8", newline="") as file:
-    source = file.read()
+def main(arguments=None) -> int:
+    parser = argparse.ArgumentParser(description="Compila um arquivo MiniLang e executa o bytecode gerado")
+    parser.add_argument("source", help="arquivo-fonte .min")
+    add_inspection_options(parser)
+    options = parser.parse_args(arguments)
 
-tokens, lexical_diagnostics = Lexer(source).scan_tokens()
+    source = read_text(options.source, sys.stderr)
+    if source is None:
+        return COMPILATION_FAILED
 
-print("Tokens:")
-for token in tokens:
-    print(f"  {token}")
+    result = compile_source(source)
+    # as etapas vao pro stderr pra nao misturar com a saida do programa
+    print_stages(result, options, sys.stderr)
 
-print("\nDiagnostico léxico:")
-if lexical_diagnostics:
-    for diagnostic in lexical_diagnostics:
-        print(f"  {diagnostic}")
-else:
-    print("  Não houveram erros")
+    if result.diagnostics:
+        print_diagnostics(result.diagnostics, sys.stderr)
+        return COMPILATION_FAILED
 
-# a gente prossegue se n tem bugs no diagnóstico léxico
+    # a VM recebe o artefato desta compilacao, ja serializado. Nenhum .bc do disco é lido aqui
+    return run_bytecode(result.artifact.to_json(), sys.stdout, sys.stderr)
 
-if lexical_diagnostics:
-    print("\nAnalise sintatica nao executada: ha erros lexicos")
-    sys.exit(1)
 
-program, syntax_diagnostics = Parser(tokens).parse()
-
-print("\nDiagnóstico sintatico:")
-if syntax_diagnostics:
-    for diagnostic in syntax_diagnostics:
-        print(f"  {diagnostic}")
-    sys.exit(1) # pq n tem como prosseguir depois disso
-else:
-    print("  Não houveram erros")
-
-print("\nAST (a arvore binária):")
-print(format_tree(program))
-
-symbols, semantic_diagnostics = SemanticAnalyzer().analyze(program)
-
-print("\nTabela de símbolos:")
-print(format_symbols(symbols))
-
-print("\nAST anotada:")
-print(format_tree(program, annotated=True))
-
-print("\nDiagnóstico semantico:")
-if semantic_diagnostics:
-    for diagnostic in semantic_diagnostics:
-        print(f"  {diagnostic}")
-    sys.exit(1)
-else:
-    print("  Não houveram erros")
-
-print("\nRepresentação intermediária:")
-records = IRGenerator().generate(program)
-print(format_ir(records))
-
-print("\nBytecode:")
-print(BytecodeGenerator().generate(records).listing())
+if __name__ == "__main__":
+    sys.exit(main())
