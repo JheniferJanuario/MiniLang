@@ -16,14 +16,18 @@ def run_bytecode(text: str, output, errors) -> int:
         return EXECUTION_FAILED
 
     machine = VirtualMachine(artifact)
-    status = 0
+    failure = None
     try:
         machine.run()
     except ExecutionError as error:
-        print(f"[execucao] {error}", file=errors)
-        status = EXECUTION_FAILED
+        failure = error
 
-    # o que foi impresso antes de um erro tambem sai
+    # o que foi impresso antes de um erro tambem sai, e sai antes do diagnostico
     for line in machine.output:
         print(line, file=output)
-    return status
+    output.flush()
+
+    if failure is not None:
+        print(f"[execucao] {failure}", file=errors)
+        return EXECUTION_FAILED
+    return 0

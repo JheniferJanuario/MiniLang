@@ -1,4 +1,4 @@
-"""Atalhos que os testes do parser em diante usam para chegar do código-fonte até a AST"""
+"""Atalhos que os testes usam para levar um código-fonte até a etapa que querem conferir"""
 
 from minilang.bytecode.artifact import Artifact
 from minilang.compiler.codegen.bytecode_generator import BytecodeGenerator

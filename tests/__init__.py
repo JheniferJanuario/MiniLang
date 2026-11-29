@@ -1,1 +1,1 @@
-"""Testes do lexer, do parser e da análise semântica, e o catálogo de casos do lexer"""
+"""Testes de cada etapa do compilador, da VM e de integração"""

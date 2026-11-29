@@ -3,12 +3,15 @@
 from dataclasses import dataclass, field
 
 from .codegen.bytecode_generator import BytecodeGenerator
+from .common.diagnostics import Diagnostic, Phase
 from .ir.generator import IRGenerator
 from .lexical.lexer import Lexer
 from .semantic.analyzer import SemanticAnalyzer
 from .syntax.parser import Parser
 
 COMPILATION_FAILED = 1      # codigo de saida quando a compilacao tem erro
+
+TOO_DEEP = Diagnostic(Phase.SEMANTIC, 1, 1, "expressao longa demais para este compilador")
 
 
 @dataclass
@@ -33,10 +36,14 @@ def compile_source(source: str) -> Compilation:
     if result.diagnostics:
         return result
 
-    result.symbols, result.diagnostics = SemanticAnalyzer().analyze(result.program)
-    if result.diagnostics:
-        return result
+    try:
+        result.symbols, result.diagnostics = SemanticAnalyzer().analyze(result.program)
+        if result.diagnostics:
+            return result
 
-    result.records = IRGenerator().generate(result.program)
-    result.artifact = BytecodeGenerator().generate(result.records)
+        result.records = IRGenerator().generate(result.program)
+        result.artifact = BytecodeGenerator().generate(result.records)
+    except RecursionError:
+        # uma expressao com centenas de operadores vira uma arvore funda demais pra percorrer
+        return Compilation(tokens=result.tokens, diagnostics=[TOO_DEEP])
     return result

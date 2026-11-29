@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
+
+# bytecode gerado ao compilar: so o das evidencias fica no repo
+*.bc
+!evidencias/programa.bc

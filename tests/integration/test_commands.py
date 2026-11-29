@@ -73,6 +73,14 @@ def test_semantic_error_blocks_the_generation():
     assert result.artifact is None
 
 
+def test_very_long_expression_becomes_a_diagnostic_instead_of_a_crash():
+    result = compile_source("print(1" + " + 1" * 2000 + ");")
+
+    assert [d.message for d in result.diagnostics] == ["expressao longa demais para este compilador"]
+    assert result.program is None
+    assert result.artifact is None
+
+
 # --- compilador.py ---
 def test_compiler_saves_the_bytecode(tmp_path, capsys):
     source = write(tmp_path, "programa.min", EXAMPLE)
