@@ -1,0 +1,73 @@
+== Tokens ==
+KW_INT("int") 1:1
+IDENT("x") 1:5
+SEMICOLON(";") 1:6
+IDENT("x") 2:1
+ASSIGN("=") 2:3
+INT_LITERAL("2") 2:5
+PLUS("+") 2:7
+INT_LITERAL("3") 2:9
+STAR("*") 2:11
+INT_LITERAL("4") 2:13
+SEMICOLON(";") 2:14
+KW_PRINT("print") 3:1
+LPAREN("(") 3:6
+IDENT("x") 3:7
+RPAREN(")") 3:8
+SEMICOLON(";") 3:9
+EOF("") 4:1
+
+== AST ==
+Programa
+|-- Declaracao(int x)
+|-- Atribuicao(x)
+|   +-- Binaria(+)
+|       |-- Inteiro(2)
+|       +-- Binaria(*)
+|           |-- Inteiro(3)
+|           +-- Inteiro(4)
++-- Saida
+    +-- Variavel(x)
+
+== Tabela de simbolos ==
+s0  x  int  declarado em 1:5
+
+== AST anotada ==
+Programa
+|-- Declaracao(int x) [s0, int, 1:5]
+|-- Atribuicao(x) [s0, int, 2:1]
+|   +-- Binaria(+) [int, 2:7]
+|       |-- Inteiro(2) [int, 2:5]
+|       +-- Binaria(*) [int, 2:11]
+|           |-- Inteiro(3) [int, 2:9]
+|           +-- Inteiro(4) [int, 2:13]
++-- Saida [3:1]
+    +-- Variavel(x) [s0, int, 3:7]
+
+== Representacao intermediaria ==
+s0 = 0
+t1 = 3 * 4
+t2 = 2 + t1
+s0 = t2
+PRINT s0
+
+== Bytecode ==
+PUSH_INT 0
+STORE 0
+PUSH_INT 3
+PUSH_INT 4
+MUL
+STORE 1
+PUSH_INT 2
+LOAD 1
+ADD
+STORE 2
+LOAD 2
+STORE 0
+LOAD 0
+PRINT
+HALT
+
+== Tipos da memoria ==
+int, int, int
+

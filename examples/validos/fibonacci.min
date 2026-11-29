@@ -1,0 +1,18 @@
+// Os 10 primeiros numeros da sequencia de Fibonacci
+int anterior;
+int atual;
+int contador;
+anterior = 0;
+atual = 1;
+contador = 0;
+
+while (contador < 10) {
+    print(anterior);
+
+    int proximo;
+    proximo = anterior + atual;
+    anterior = atual;
+    atual = proximo;
+
+    contador = contador + 1;
+}

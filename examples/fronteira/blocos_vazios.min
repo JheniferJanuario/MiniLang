@@ -1,0 +1,7 @@
+// Blocos vazios sao validos, sozinhos ou em if, else e while
+{ }
+{
+    { }
+}
+if (true) { } else { }
+while (false) { }

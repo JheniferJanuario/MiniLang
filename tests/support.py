@@ -1,10 +1,14 @@
 """Atalhos que os testes do parser em diante usam para chegar do código-fonte até a AST"""
 
+from minilang.bytecode.artifact import Artifact
 from minilang.compiler.codegen.bytecode_generator import BytecodeGenerator
+from minilang.compiler.compiler import compile_source
 from minilang.compiler.ir.generator import IRGenerator
 from minilang.compiler.lexical.lexer import Lexer
 from minilang.compiler.semantic.analyzer import SemanticAnalyzer
 from minilang.compiler.syntax.parser import Parser
+from minilang.vm.errors import ExecutionError
+from minilang.vm.machine import VirtualMachine
 
 
 def tokenize(source: str) -> list:
@@ -44,3 +48,18 @@ def generate_ir(source: str) -> list:
 
 def generate_bytecode(source: str):
     return BytecodeGenerator().generate(generate_ir(source))
+
+
+def compile_and_run(source: str):
+    """O caminho inteiro. Devolve (linhas impressas, erros), com cada erro como (fase, linha, coluna)"""
+    result = compile_source(source)
+    if result.diagnostics:
+        return [], [(d.phase.value, d.line, d.column) for d in result.diagnostics]
+
+    # a VM le o artefato serializado, como no comando integrado
+    machine = VirtualMachine(Artifact.from_json(result.artifact.to_json()))
+    try:
+        machine.run()
+    except ExecutionError as error:
+        return machine.output, [("execucao", error.position[0], error.position[1])]
+    return machine.output, []

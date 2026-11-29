@@ -1,0 +1,2 @@
+# este arquivo testa o CRLF: o git nao pode trocar o fim de linha dele
+examples/fronteira/formatacao.min -text

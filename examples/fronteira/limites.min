@@ -1,0 +1,12 @@
+// Extremos de um inteiro de 32 bits com sinal
+print(2147483647);
+print(0 - 2147483647 - 1);
+
+// zeros a esquerda nao mudam a base: 007 é 7
+print(007 + 42);
+
+// a divisao trunca em direcao a zero, nao arredonda para baixo
+print(7 / 2);
+print((0 - 7) / 2);
+print(7 / (0 - 2));
+print((0 - 7) / (0 - 2));

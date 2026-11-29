@@ -1,5 +1,0 @@
-int total;
-total = 007 + 42;
-if (total >= 10) {
-  print(total);
-}

@@ -1,0 +1,26 @@
+// Precedencia e associatividade
+print(2 + 3 * 4);
+print((2 + 3) * 4);
+print(10 - 3 - 2);
+print((0 - 7) / 2);
+
+// AND agrupa antes de OR
+print(true OR false AND false);
+print((true OR false) AND false);
+
+// a comparacao agrupa antes da igualdade
+print((1 < 2) == true);
+print(1 < 2 == true);
+
+// variaveis comecam em 0 e false
+int x;
+bool b;
+print(x);
+print(b);
+
+// os operadores que nao apareceram acima
+print(7 <= 7);
+print(7 > 8);
+print(7 >= 8);
+print(7 != 8);
+print(false OR b);

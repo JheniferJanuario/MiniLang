@@ -1,0 +1,7 @@
+// Media de uma lista vazia: compila sem erro e falha na execucao, ao dividir por zero
+int soma;
+int quantidade;
+
+print(soma);
+print(soma / quantidade);
+print(1);
