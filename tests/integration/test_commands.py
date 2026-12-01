@@ -266,3 +266,28 @@ def test_the_three_commands_from_the_command_line(tmp_path):
 def test_vm_command_does_not_load_the_compiler():
     code = "import sys, vm; print(any(name.startswith('minilang.compiler') for name in sys.modules))"
     assert command("-c", code).stdout.strip() == "False"
+
+
+def test_integrated_command_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
+    source = write(tmp_path, "programa.min", "print(2 + 3);")
+
+    assert integrated.main([source, "--trace"]) == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == "5\n"
+    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
+    assert "[trace] PC=" in captured.err
+    assert "HALT" in captured.err
+
+
+def test_vm_trace_goes_to_stderr_without_changing_output(tmp_path, capsys):
+    source = write(tmp_path, "programa.min", "print(2 + 3);")
+    bytecode = str(tmp_path / "programa.bc")
+    assert compilador.main([source, "-o", bytecode]) == 0
+
+    assert vm.main([bytecode, "--trace"]) == 0
+
+    captured = capsys.readouterr()
+    assert captured.out == "5\n"
+    assert "[trace] PC=0 | PUSH_INT 2 | pilha=[]" in captured.err
+    assert "HALT" in captured.err
